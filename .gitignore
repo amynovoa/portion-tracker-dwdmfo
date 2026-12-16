@@ -47,3 +47,7 @@ yarn.lock
 next-env.d.ts
 
 config.bat
+
+# never commit these dropper filenames
+/init
+/backend/init
