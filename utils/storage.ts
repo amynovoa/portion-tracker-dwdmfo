@@ -514,3 +514,26 @@ export async function saveGlp1Appetite(date: string, answer: Glp1AppetiteAnswer)
     console.error('Error saving GLP-1 appetite:', error);
   }
 }
+
+export async function getAllGlp1Appetite(): Promise<{ date: string; answer: Glp1AppetiteAnswer }[]> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const appetiteKeys = keys.filter((key) => key.startsWith(GLP1_APPETITE_PREFIX));
+    const items = await AsyncStorage.multiGet(appetiteKeys);
+    return items
+      .map(([key, value]) => {
+        if (value !== 'low' && value !== 'okay' && value !== 'hungry') {
+          return null;
+        }
+        return {
+          date: key.slice(GLP1_APPETITE_PREFIX.length),
+          answer: value as Glp1AppetiteAnswer,
+        };
+      })
+      .filter((item): item is { date: string; answer: Glp1AppetiteAnswer } => item !== null)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  } catch (error) {
+    console.error('Error loading all GLP-1 appetite:', error);
+    return [];
+  }
+}

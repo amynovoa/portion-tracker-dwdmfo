@@ -5,7 +5,7 @@ import { saveNoonReminderEnabled, loadNoonReminderEnabled, saveReminderTime, loa
 import i18n from '@/utils/i18n';
 
 const NOON_REMINDER_ID = 'noon_reminder';
-const NOTIFICATION_CHANNEL_ID = 'daily-reminders';
+export const NOTIFICATION_CHANNEL_ID = 'daily-reminders';
 
 // Configure notification handler
 Notifications.setNotificationHandler({
@@ -20,7 +20,7 @@ Notifications.setNotificationHandler({
  * Set up notification channel for Android
  * MUST be called before requesting permissions on Android 13+
  */
-async function setupNotificationChannel(): Promise<void> {
+export async function setupNotificationChannel(): Promise<void> {
   if (Platform.OS === 'android') {
     try {
       console.log('Setting up Android notification channel...');

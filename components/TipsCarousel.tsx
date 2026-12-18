@@ -7,18 +7,19 @@ import type { Goal } from '@/types';
 
 type TipsCarouselProps = {
   goal?: Goal | null;
+  glp1Support?: boolean;
 };
 
-export default function TipsCarousel({ goal = null }: TipsCarouselProps) {
+export default function TipsCarousel({ goal = null, glp1Support = false }: TipsCarouselProps) {
   const { i18n } = useTranslation();
   const [index, setIndex] = useState(0);
   const lang = i18n.language?.startsWith('es') ? 'es' : 'en';
-  const tips = useMemo(() => getTipsForGoal(goal), [goal]);
+  const tips = useMemo(() => getTipsForGoal(goal, glp1Support), [goal, glp1Support]);
   const tip = tips[index] ?? tips[0];
 
   useEffect(() => {
     setIndex(0);
-  }, [goal]);
+  }, [goal, glp1Support]);
 
   useEffect(() => {
     if (tips.length === 0) return;

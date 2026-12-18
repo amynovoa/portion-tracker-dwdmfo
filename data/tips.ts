@@ -342,6 +342,6 @@ export const GLP1_TIPS: PortionTip[] = [
   },
 ];
 
-export function getTipsForGoal(goal?: string | null): PortionTip[] {
-  return goal === 'glp-1' ? GLP1_TIPS : PORTION_TIPS;
+export function getTipsForGoal(goal?: string | null, glp1Support?: boolean): PortionTip[] {
+  return glp1Support || goal === 'glp-1' ? GLP1_TIPS : PORTION_TIPS;
 }

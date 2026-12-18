@@ -2,12 +2,13 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Linking, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { colors } from '@/styles/commonStyles';
 import AppLogo from '@/components/AppLogo';
 import { useTranslation } from 'react-i18next';
 import { setStoredLanguage } from '@/utils/i18n';
 import { loadWeightUnit, saveWeightUnit, convertAllStoredWeights } from '@/utils/weightUnit';
+import { loadGlp1SupportEnabled } from '@/utils/glp1Storage';
 
 const styles = StyleSheet.create({
   container: {
@@ -64,10 +65,17 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { t, i18n: i18nInstance } = useTranslation();
   const [currentLang, setCurrentLang] = useState<string>(i18nInstance.language || 'en');
+  const [glp1Support, setGlp1Support] = useState(false);
 
   useEffect(() => {
     setCurrentLang(i18nInstance.language || 'en');
   }, [i18nInstance.language]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadGlp1SupportEnabled().then(setGlp1Support);
+    }, [])
+  );
 
   const handleResetAppData = () => {
     console.log('=== RESET APP DATA BUTTON PRESSED ===');
@@ -214,6 +222,21 @@ export default function SettingsScreen() {
           <Text style={styles.settingIcon}>🔔</Text>
           <View style={styles.settingContent} pointerEvents="none">
             <Text style={styles.settingLabel}>{t('settings.dailyReminder')}</Text>
+          </View>
+          <Text style={styles.chevron} pointerEvents="none">›</Text>
+        </TouchableOpacity>
+
+        {/* GLP-1 Support */}
+        <TouchableOpacity
+          style={styles.settingItem}
+          onPress={() => router.push('/glp1-support')}
+        >
+          <Text style={styles.settingIcon}>💊</Text>
+          <View style={styles.settingContent} pointerEvents="none">
+            <Text style={styles.settingLabel}>{t('settings.glp1Support')}</Text>
+            <Text style={styles.settingDescription}>
+              {glp1Support ? t('settings.glp1SupportOn') : t('settings.glp1SupportOff')}
+            </Text>
           </View>
           <Text style={styles.chevron} pointerEvents="none">›</Text>
         </TouchableOpacity>

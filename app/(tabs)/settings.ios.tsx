@@ -4,13 +4,14 @@ import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, Linking, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { colors, commonStyles } from '@/styles/commonStyles';
 import { loadCelebrationEnabled, saveCelebrationEnabled } from '@/utils/celebrationStorage';
 import AppLogo from '@/components/AppLogo';
 import { setStoredLanguage } from '@/utils/i18n';
 import { loadWeightUnit, saveWeightUnit, convertAllStoredWeights } from '@/utils/weightUnit';
+import { loadGlp1SupportEnabled } from '@/utils/glp1Storage';
 
 const styles = StyleSheet.create({
   container: {
@@ -67,10 +68,17 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { t, i18n: i18nInstance } = useTranslation();
   const [currentLang, setCurrentLang] = useState<string>(i18nInstance.language || 'en');
+  const [glp1Support, setGlp1Support] = useState(false);
 
   useEffect(() => {
     setCurrentLang(i18nInstance.language || 'en');
   }, [i18nInstance.language]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadGlp1SupportEnabled().then(setGlp1Support);
+    }, [])
+  );
 
   const languageDisplayText = currentLang === 'en' ? 'English' : 'Español';
 
@@ -125,6 +133,10 @@ export default function SettingsScreen() {
   const stepsLabel = t('settings.steps') || 'Steps';
   const dailyResetLabel = t('settings.dailyReset') || 'Daily Reset';
   const dailyReminderLabel = t('settings.dailyReminder') || 'Daily Reminder';
+  const glp1SupportLabel = t('settings.glp1Support') || 'GLP-1 Support';
+  const glp1SupportStatus = glp1Support
+    ? t('settings.glp1SupportOn') || 'On'
+    : t('settings.glp1SupportOff') || 'Off';
   const languageLabel = t('settings.language') || 'Language';
   const privacyPolicyLabel = t('settings.privacyPolicy') || 'Privacy Policy';
   const resetAppDataLabel = t('settings.resetAppData') || 'Reset App Data';
@@ -228,6 +240,19 @@ export default function SettingsScreen() {
           <Text style={styles.settingIcon}>🔔</Text>
           <View style={styles.settingContent} pointerEvents="none">
             <Text style={styles.settingLabel}>{dailyReminderLabel}</Text>
+          </View>
+          <Text style={styles.chevron} pointerEvents="none">›</Text>
+        </TouchableOpacity>
+
+        {/* GLP-1 Support */}
+        <TouchableOpacity
+          style={styles.settingItem}
+          onPress={() => router.push('/glp1-support')}
+        >
+          <Text style={styles.settingIcon}>💊</Text>
+          <View style={styles.settingContent} pointerEvents="none">
+            <Text style={styles.settingLabel}>{glp1SupportLabel}</Text>
+            <Text style={styles.settingDescription}>{glp1SupportStatus}</Text>
           </View>
           <Text style={styles.chevron} pointerEvents="none">›</Text>
         </TouchableOpacity>

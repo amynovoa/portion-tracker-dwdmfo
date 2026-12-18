@@ -111,6 +111,10 @@ export default function DailyReminderScreen() {
   );
 
   const loadReminderStatus = async () => {
+    const safetyTimer = setTimeout(() => {
+      setIsLoading(false);
+    }, 5000);
+
     try {
       console.log('Loading reminder status...');
       const enabled = await isNoonReminderEnabled();
@@ -127,6 +131,7 @@ export default function DailyReminderScreen() {
       setNoonReminderEnabled(false);
       setHasPermission(false);
     } finally {
+      clearTimeout(safetyTimer);
       setIsLoading(false);
     }
   };
@@ -165,7 +170,11 @@ export default function DailyReminderScreen() {
     
     // Disable the switch while processing
     setIsLoading(true);
-    
+
+    const safetyTimer = setTimeout(() => {
+      setIsLoading(false);
+    }, 10000);
+
     try {
       // Attempt to toggle the reminder
       await toggleNoonReminder(value);
@@ -210,6 +219,7 @@ export default function DailyReminderScreen() {
         );
       }
     } finally {
+      clearTimeout(safetyTimer);
       setIsLoading(false);
     }
   };

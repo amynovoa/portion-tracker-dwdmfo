@@ -80,6 +80,29 @@ export function getMonthStartDate(): string {
   return formatDate(monthStart);
 }
 
+export function addDaysToDateString(dateString: string, days: number): string {
+  const date = parseDate(dateString);
+  date.setDate(date.getDate() + days);
+  return formatDate(date);
+}
+
+/** Inclusive YYYY-MM-DD list from start through end. */
+export function listDatesInclusive(startDate: string, endDate: string): string[] {
+  const dates: string[] = [];
+  let current = startDate;
+  while (current <= endDate) {
+    dates.push(current);
+    current = addDaysToDateString(current, 1);
+  }
+  return dates;
+}
+
+/** Start date for the last `weeks` weeks ending today (14 days for 2 weeks, 28 for 4). */
+export function startDateForLastWeeks(weeks: 2 | 4, endDate: string = getTodayString()): string {
+  const days = weeks * 7;
+  return addDaysToDateString(endDate, -(days - 1));
+}
+
 export function formatDisplayDate(dateString: string, locale: string = 'en'): string {
   const date = parseDate(dateString);
   const today = new Date();

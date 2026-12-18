@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { IconSymbol } from '@/components/IconSymbol';
 import { colors, commonStyles } from '@/styles/commonStyles';
 import { loadProfile } from '@/utils/storage';
+import { loadGlp1SupportEnabled } from '@/utils/glp1Storage';
 import { getFaqKeysForGoal } from '@/utils/faqOrder';
 import type { Goal } from '@/types';
 
@@ -26,6 +27,7 @@ export default function FAQScreen() {
   const { t } = useTranslation();
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
+  const [glp1Support, setGlp1Support] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const itemRefs = useRef<(View | null)[]>([]);
 
@@ -33,8 +35,11 @@ export default function FAQScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const profile = await loadProfile();
-        if (active) setGoal(profile?.goal ?? null);
+        const [profile, supportOn] = await Promise.all([loadProfile(), loadGlp1SupportEnabled()]);
+        if (active) {
+          setGoal(profile?.goal ?? null);
+          setGlp1Support(supportOn);
+        }
       })();
       return () => {
         active = false;
@@ -44,11 +49,11 @@ export default function FAQScreen() {
 
   const faqData = useMemo<FAQItem[]>(
     () =>
-      getFaqKeysForGoal(goal).map((key) => ({
+      getFaqKeysForGoal(goal, glp1Support).map((key) => ({
         question: t(`faqs.faqItems.${key}.question`),
         answer: t(`faqs.faqItems.${key}.answer`),
       })),
-    [t, goal]
+    [t, goal, glp1Support]
   );
 
   const toggleExpand = (index: number) => {

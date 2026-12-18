@@ -15,8 +15,11 @@ import {
   saveDailyPortions,
   saveResetTime,
   saveLastResetDate,
-  saveInfoHintSeen
+  saveInfoHintSeen,
+  getAllGlp1Appetite,
+  saveGlp1Appetite,
 } from './storage';
+import { exportGlp1BackupData, restoreGlp1BackupData } from './glp1Storage';
 
 const BACKUP_HISTORY_KEY = '@portion_tracker_backup_history';
 const MAX_BACKUP_HISTORY = 10; // Keep last 10 backups
@@ -30,6 +33,13 @@ export interface BackupData {
   resetTime: any;
   lastResetDate: string | null;
   infoHintSeen: boolean;
+  glp1?: {
+    supportEnabled: boolean;
+    medication: any;
+    doses: any[];
+    sideEffects: any[];
+    appetite: any[];
+  };
 }
 
 export interface BackupHistoryItem {
@@ -46,24 +56,30 @@ export async function createBackup(): Promise<BackupData> {
   console.log('Creating backup...');
   
   try {
-    const [profile, weightEntries, dailyPortions, resetTime, lastResetDate, infoHintSeen] = await Promise.all([
+    const [profile, weightEntries, dailyPortions, resetTime, lastResetDate, infoHintSeen, glp1, appetite] = await Promise.all([
       loadProfile(),
       loadWeightEntries(),
       getAllDailyPortions(),
       loadResetTime(),
       loadLastResetDate(),
-      hasSeenInfoHint()
+      hasSeenInfoHint(),
+      exportGlp1BackupData(),
+      getAllGlp1Appetite(),
     ]);
 
     const backup: BackupData = {
-      version: '1.0.1',
+      version: '1.0.2',
       timestamp: Date.now(),
       profile,
       weightEntries,
       dailyPortions,
       resetTime,
       lastResetDate,
-      infoHintSeen
+      infoHintSeen,
+      glp1: {
+        ...glp1,
+        appetite,
+      },
     };
 
     console.log('Backup created successfully:', {
@@ -129,6 +145,18 @@ export async function restoreBackup(backup: BackupData): Promise<void> {
     if (backup.infoHintSeen) {
       await saveInfoHintSeen();
       console.log('Info hint status restored');
+    }
+
+    if (backup.glp1) {
+      await restoreGlp1BackupData(backup.glp1);
+      if (Array.isArray(backup.glp1.appetite)) {
+        for (const entry of backup.glp1.appetite) {
+          if (entry?.date && (entry.answer === 'low' || entry.answer === 'okay' || entry.answer === 'hungry')) {
+            await saveGlp1Appetite(entry.date, entry.answer);
+          }
+        }
+      }
+      console.log('GLP-1 tracking restored');
     }
 
     console.log('Backup restored successfully');
