@@ -84,8 +84,6 @@
         }
       ],
       "expo-localization",
-      "expo-print",
-      "expo-sharing",
       [
         "expo-notifications",
         {
