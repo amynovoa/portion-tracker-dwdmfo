@@ -32,8 +32,9 @@ import {
   type Glp1MedicationKind,
   type Glp1Schedule,
 } from '@/utils/glp1Storage';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { shareGlp1ProviderSummary, type SummaryWeeks } from '@/utils/glp1Summary';
-import { formatDisplayDate, getTodayString } from '@/utils/dateUtils';
+import { formatDate, formatDisplayDate, getTodayString, parseDate } from '@/utils/dateUtils';
 
 const MEDICATION_KINDS: Glp1MedicationKind[] = ['semaglutide', 'tirzepatide', 'other'];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -43,7 +44,9 @@ export default function Glp1SupportScreen() {
   const [enabled, setEnabled] = useState(false);
   const [medication, setMedication] = useState<Glp1Medication>(DEFAULT_GLP1_MEDICATION);
   const [doses, setDoses] = useState<Glp1Dose[]>([]);
+  const [doseDate, setDoseDate] = useState(getTodayString());
   const [doseNote, setDoseNote] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(Platform.OS === 'ios');
   const [weeks, setWeeks] = useState<SummaryWeeks>(2);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -58,6 +61,10 @@ export default function Glp1SupportScreen() {
     setEnabled(supportOn);
     setMedication(med);
     setDoses(savedDoses);
+    const today = getTodayString();
+    const existing = savedDoses.find((dose) => dose.date === today);
+    setDoseDate(today);
+    setDoseNote(existing?.note ?? '');
     setLoading(false);
   }, []);
 
@@ -102,14 +109,37 @@ export default function Glp1SupportScreen() {
     }
   };
 
+  const applyDoseDate = (nextDate: string) => {
+    setDoseDate(nextDate);
+    const existing = doses.find((dose) => dose.date === nextDate);
+    setDoseNote(existing?.note ?? '');
+  };
+
+  const handleDoseDateChange = (event: DateTimePickerEvent, date?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (event.type === 'dismissed' || !date) return;
+    applyDoseDate(formatDate(date));
+  };
+
+  const handleSelectDose = (dose: Glp1Dose) => {
+    setDoseDate(dose.date);
+    setDoseNote(dose.note);
+  };
+
   const handleLogDose = async () => {
-    const today = getTodayString();
-    const next = await upsertGlp1Dose(today, doseNote.trim());
-    setDoses((current) => {
-      const without = current.filter((dose) => dose.date !== today);
-      return [next, ...without].sort((a, b) => b.date.localeCompare(a.date));
-    });
-    setDoseNote(next.note);
+    try {
+      const next = await upsertGlp1Dose(doseDate, doseNote.trim());
+      setDoses((current) => {
+        const without = current.filter((dose) => dose.date !== doseDate);
+        return [next, ...without].sort((a, b) => b.date.localeCompare(a.date));
+      });
+      setDoseNote(next.note);
+    } catch (error) {
+      console.error('Error saving GLP-1 dose:', error);
+      Alert.alert(t('common.error'), t('glp1.saveError'));
+    }
   };
 
   const handleDeleteDose = (dose: Glp1Dose) => {
@@ -121,6 +151,9 @@ export default function Glp1SupportScreen() {
         onPress: async () => {
           await deleteGlp1Dose(dose.id);
           setDoses((current) => current.filter((item) => item.id !== dose.id));
+          if (dose.date === doseDate) {
+            setDoseNote('');
+          }
         },
       },
     ]);
@@ -264,25 +297,58 @@ export default function Glp1SupportScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>{t('glp1.doseLogTitle')}</Text>
                 <Text style={styles.description}>{t('glp1.doseLogHint')}</Text>
+                <Text style={styles.fieldLabel}>{t('glp1.doseDateLabel')}</Text>
+                <View style={styles.dateRow}>
+                  <TouchableOpacity
+                    style={styles.dateButton}
+                    onPress={() => setShowDatePicker(true)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.dateButtonText}>
+                      {formatDisplayDate(doseDate, i18n.language)}
+                    </Text>
+                  </TouchableOpacity>
+                  {showDatePicker ? (
+                    <DateTimePicker
+                      value={parseDate(doseDate)}
+                      mode="date"
+                      display={Platform.OS === 'ios' ? 'compact' : 'default'}
+                      maximumDate={new Date()}
+                      onChange={handleDoseDateChange}
+                    />
+                  ) : null}
+                </View>
+                <Text style={styles.fieldLabel}>{t('glp1.doseNote')}</Text>
                 <TextInput
                   style={styles.input}
                   value={doseNote}
                   onChangeText={setDoseNote}
                   placeholder={t('glp1.doseNotePlaceholder')}
                   placeholderTextColor={colors.textSecondary}
+                  autoCorrect={false}
                 />
                 <TouchableOpacity style={styles.primaryButton} onPress={handleLogDose} activeOpacity={0.8}>
-                  <Text style={styles.primaryButtonText}>{t('glp1.logTodaysDose')}</Text>
+                  <Text style={styles.primaryButtonText}>
+                    {doses.some((dose) => dose.date === doseDate)
+                      ? t('glp1.updateDose')
+                      : t('glp1.logDose')}
+                  </Text>
                 </TouchableOpacity>
                 {doses.length === 0 ? (
                   <Text style={[styles.description, { marginTop: 12 }]}>{t('glp1.noDosesYet')}</Text>
                 ) : (
                   doses.map((dose) => (
                     <View key={dose.id} style={styles.doseRow}>
-                      <View style={{ flex: 1 }}>
+                      <TouchableOpacity
+                        style={{ flex: 1 }}
+                        onPress={() => handleSelectDose(dose)}
+                        activeOpacity={0.8}
+                      >
                         <Text style={styles.doseDate}>{formatDisplayDate(dose.date, i18n.language)}</Text>
-                        <Text style={styles.doseNote}>{dose.note || t('glp1.summaryDash')}</Text>
-                      </View>
+                        <Text style={styles.doseNote}>
+                          {dose.note.trim() ? dose.note : t('glp1.noDoseNote')}
+                        </Text>
+                      </TouchableOpacity>
                       <TouchableOpacity onPress={() => handleDeleteDose(dose)} hitSlop={8}>
                         <Text style={styles.deleteText}>{t('glp1.deleteDose')}</Text>
                       </TouchableOpacity>
@@ -405,6 +471,26 @@ const styles = StyleSheet.create({
   },
   chipTextSelected: {
     color: '#FFFFFF',
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  dateButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: colors.background,
+  },
+  dateButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
   },
   input: {
     marginTop: 12,
