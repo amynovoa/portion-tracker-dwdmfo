@@ -33,8 +33,18 @@ import {
   type Glp1Schedule,
 } from '@/utils/glp1Storage';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { shareGlp1ProviderSummary, type SummaryWeeks } from '@/utils/glp1Summary';
-import { formatDate, formatDisplayDate, getTodayString, parseDate } from '@/utils/dateUtils';
+import {
+  shareGlp1ProviderSummary,
+  startDateForSummaryPreset,
+  type SummaryRangePreset,
+} from '@/utils/glp1Summary';
+import {
+  formatDate,
+  formatDisplayDate,
+  getTodayString,
+  parseDate,
+  startDateForLastWeeks,
+} from '@/utils/dateUtils';
 
 const MEDICATION_KINDS: Glp1MedicationKind[] = ['semaglutide', 'tirzepatide', 'other'];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -47,7 +57,11 @@ export default function Glp1SupportScreen() {
   const [doseDate, setDoseDate] = useState(getTodayString());
   const [doseNote, setDoseNote] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(Platform.OS === 'ios');
-  const [weeks, setWeeks] = useState<SummaryWeeks>(2);
+  const [rangePreset, setRangePreset] = useState<SummaryRangePreset>('2weeks');
+  const [visitDate, setVisitDate] = useState(() => startDateForLastWeeks(4));
+  const [showVisitPicker, setShowVisitPicker] = useState(false);
+  const [patientName, setPatientName] = useState('');
+  const [providerQuestions, setProviderQuestions] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -159,10 +173,25 @@ export default function Glp1SupportScreen() {
     ]);
   };
 
+  const handleVisitDateChange = (event: DateTimePickerEvent, date?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowVisitPicker(false);
+    }
+    if (event.type === 'dismissed' || !date) return;
+    setVisitDate(formatDate(date));
+  };
+
   const handleShare = async () => {
     setSharing(true);
     try {
-      await shareGlp1ProviderSummary(weeks);
+      const endDate = getTodayString();
+      await shareGlp1ProviderSummary({
+        startDate: startDateForSummaryPreset(rangePreset, visitDate, endDate),
+        endDate,
+        rangePreset,
+        patientName,
+        providerQuestions,
+      });
     } catch (error) {
       console.error('Error sharing GLP-1 summary:', error);
       Alert.alert(t('common.error'), t('glp1.shareError'));
@@ -360,16 +389,68 @@ export default function Glp1SupportScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>{t('glp1.summaryTitle')}</Text>
                 <Text style={styles.description}>{t('glp1.summaryHint')}</Text>
-                <View style={styles.chipWrap}>
-                  {([2, 4] as SummaryWeeks[]).map((value) => (
-                    <Chip
-                      key={value}
-                      label={t('glp1.summaryWeeks', { count: value })}
-                      selected={weeks === value}
-                      onPress={() => setWeeks(value)}
-                    />
-                  ))}
+                <View style={[styles.chipWrap, { marginTop: 12 }]}>
+                  <Chip
+                    label={t('glp1.summaryWeeks', { count: 2 })}
+                    selected={rangePreset === '2weeks'}
+                    onPress={() => setRangePreset('2weeks')}
+                  />
+                  <Chip
+                    label={t('glp1.summaryWeeks', { count: 4 })}
+                    selected={rangePreset === '4weeks'}
+                    onPress={() => setRangePreset('4weeks')}
+                  />
+                  <Chip
+                    label={t('glp1.summarySinceVisit')}
+                    selected={rangePreset === 'sinceVisit'}
+                    onPress={() => setRangePreset('sinceVisit')}
+                  />
                 </View>
+                {rangePreset === 'sinceVisit' ? (
+                  <>
+                    <Text style={styles.fieldLabel}>{t('glp1.summaryVisitDate')}</Text>
+                    <View style={styles.dateRow}>
+                      <TouchableOpacity
+                        style={styles.dateButton}
+                        onPress={() => setShowVisitPicker(true)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.dateButtonText}>
+                          {formatDisplayDate(visitDate, i18n.language)}
+                        </Text>
+                      </TouchableOpacity>
+                      {showVisitPicker || Platform.OS === 'ios' ? (
+                        <DateTimePicker
+                          value={parseDate(visitDate)}
+                          mode="date"
+                          display={Platform.OS === 'ios' ? 'compact' : 'default'}
+                          maximumDate={new Date()}
+                          onChange={handleVisitDateChange}
+                        />
+                      ) : null}
+                    </View>
+                  </>
+                ) : null}
+                <Text style={styles.fieldLabel}>{t('glp1.summaryNameLabel')}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={patientName}
+                  onChangeText={setPatientName}
+                  placeholder={t('glp1.summaryNamePlaceholder')}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCorrect={false}
+                />
+                <Text style={styles.privacyNote}>{t('glp1.summaryNameHint')}</Text>
+                <Text style={styles.fieldLabel}>{t('glp1.summaryQuestionsLabel')}</Text>
+                <TextInput
+                  style={[styles.input, styles.questionsInput]}
+                  value={providerQuestions}
+                  onChangeText={setProviderQuestions}
+                  placeholder={t('glp1.summaryQuestionsPlaceholder')}
+                  placeholderTextColor={colors.textSecondary}
+                  multiline
+                  textAlignVertical="top"
+                />
                 <TouchableOpacity
                   style={styles.primaryButton}
                   onPress={handleShare}
@@ -543,5 +624,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textSecondary,
     lineHeight: 19,
+  },
+  questionsInput: {
+    minHeight: 88,
+    paddingTop: 10,
   },
 });
